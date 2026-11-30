@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+  <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bakery Tracker</title>
+  <style>
+  body{font-family:Georgia,serif;background:#fff8f0;color:#4a2c17;margin:0}
+header{background:#c8763a;color:#fff;padding:20px;text-align:center}
+  main{max-width:900px;margin:auto;padding:16px}
+section{background:#fff;border-radius:10px;padding:16px;margin-bottom:20px;box-shadow:0 1px 4px #0002}
+h2{margin-top:0}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+input,select,button{padding:8px;border:1px solid #d9b99b;border-radius:6px;font-size:14px}
+button{background:#c8763a;color:#fff;border:0;cursor:pointer}
+button.del{background:#a33;padding:4px 8px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:8px;border-bottom:1px solid #eee}
+.low{color:#c00;font-weight:bold}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat{flex:1;min-width:150px;background:#fdebd8;padding:12px;border-radius:8px;text-align:center}
+.stat b{display:block;font-size:24px}
+</style></head><body>
+  <header><h1>Bakery Tracker</h1><p>Orders and inventory</p></header>
+<main>
+<section><div class="stats"><div class="stat">Open orders<b id="sOpen">0</b></div><div class="stat">Revenue (done)<b id="sRev">$0.00</b></div><div class="stat">Low stock items<b id="sLow">0</b></div></div></section>
+<section><h2>Orders</h2>
+<form id="oForm"><input id="oName" placeholder="Customer" required><input id="oItem" placeholder="Item (e.g. Sourdough)" required><input id="oQty" type="number" min="1" value="1" style="width:70px"><input id="oPrice" type="number" min="0" step="0.01" placeholder="Total $" style="width:100px" required><input id="oDate" type="date"><button>Add order</button></form>
+  <table><thead><tr><th>Customer</th><th>Item</th><th>Qty</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="oBody"></tbody></table></section>
+  <section><h2>Inventory</h2>
+  <form id="iForm"><input id="iName" placeholder="Ingredient / product" required><input id="iQty" type="number" min="0" step="any" placeholder="Qty" style="width:90px" required><input id="iUnit" placeholder="Unit (kg, pcs)" style="width:110px"><input id="iMin" type="number" min="0" step="any" placeholder="Low alert at" style="width:110px"><button>Add item</button></form>
+  <table><thead><tr><th>Name</th><th>Qty</th><th>Unit</th><th>Alert at</th><th></th></tr></thead><tbody id="iBody"></tbody></table></section>
+  </main>
+  <script>
+  var orders=JSON.parse(localStorage.getItem('bk_orders')||'[]');
+var inv=JSON.parse(localStorage.getItem('bk_inv')||'[]');
+function save(){localStorage.setItem('bk_orders',JSON.stringify(orders));localStorage.setItem('bk_inv',JSON.stringify(inv));render();}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function render(){
+  var ob=document.getElementById('oBody');ob.innerHTML='';
+    orders.forEach(function(o,i){
+      var tr=document.createElement('tr');
+tr.innerHTML='<td>'+esc(o.name)+'</td><td>'+esc(o.item)+'</td><td>'+o.qty+'</td><td>$'+Number(o.price).toFixed(2)+'</td><td>'+esc(o.date||'')+'</td><td><select data-i="'+i+'" class="st"><option'+(o.status=='Pending'?' selected':'')+'>Pending</option><option'+(o.status=='Baking'?' selected':'')+'>Baking</option><option'+(o.status=='Done'?' selected':'')+'>Done</option></select></td><td><button class="del" data-o="'+i+'">x</button></td>';
+  ob.appendChild(tr);});
+var ib=document.getElementById('iBody');ib.innerHTML='';
+  var low=0;
+inv.forEach(function(it,i){
+  var isLow=it.min!==''&&Number(it.qty)<=Number(it.min);if(isLow)low++;
+var tr=document.createElement('tr');
+tr.innerHTML='<td>'+esc(it.name)+'</td><td class="'+(isLow?'low':'')+'"><input type="number" step="any" value="'+it.qty+'" data-q="'+i+'" style="width:80px"></td><td>'+esc(it.unit||'')+'</td><td>'+(it.min===''?'-':it.min)+'</td><td><button class="del" data-i2="'+i+'">x</button></td>';
+ib.appendChild(tr);});
+var open=0,rev=0;
+orders.forEach(function(o){if(o.status=='Done')rev+=Number(o.price);else open++;});
+document.getElementById('sOpen').textContent=open;
+document.getElementById('sRev').textContent='$'+rev.toFixed(2);
+document.getElementById('sLow').textContent=low;}
+document.getElementById('oForm').onsubmit=function(e){e.preventDefault();
+orders.push({name:oName.value,item:oItem.value,qty:oQty.value,price:oPrice.value,date:oDate.value,status:'Pending'});
+this.reset();oQty.value=1;save();};
+document.getElementById('iForm').onsubmit=function(e){e.preventDefault();
+inv.push({name:iName.value,qty:iQty.value,unit:iUnit.value,min:iMin.value});
+this.reset();save();};
+document.addEventListener('click',function(e){
+  var t=e.target;
+if(t.dataset.o!==undefined){orders.splice(t.dataset.o,1);save();}
+if(t.dataset.i2!==undefined){inv.splice(t.dataset.i2,1);save();}});
+document.addEventListener('change',function(e){
+  var t=e.target;
+if(t.classList.contains('st')){orders[t.dataset.i].status=t.value;save();}
+if(t.dataset.q!==undefined){inv[t.dataset.q].qty=t.value;save();}});
+render();
+</script></body></html>
